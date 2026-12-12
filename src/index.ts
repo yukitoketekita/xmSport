@@ -9,7 +9,7 @@ import { sendNotification, getNotifyTitle } from './notify';
 (async () => {
   const startTime = Date.now();
   let step = 0;
-  let resultMessage = '';
+  let stage = '检查运行配置';
   let status = 'failure'; // 默认状态为失败
     
   // 检查是否启用通知功能
@@ -58,6 +58,7 @@ import { sendNotification, getNotifyTitle } from './notify';
     console.log(`🎲 生成随机步数: ${step}`);
     
     // 处理数据模板
+    stage = '处理步数模板';
     console.log('📦 处理数据模板...');
     const dataJson = processData(step, process.env.DATA_JSON);
     
@@ -67,37 +68,37 @@ import { sendNotification, getNotifyTitle } from './notify';
     const password = process.env.PASSWORD!;
     
     // 1. 获取code
+    stage = '登录华米账号';
     console.log('🔄 第1步: 获取登录Code...');
     const {code, thirdName} = await getCode(phoneNumber, password);
-    // 如果code为空，则退出，且发送失败通知
     if (!code) {
-      const title = getNotifyTitle();
-      let content = `❌ 执行失败: 获取登录Code失败`;
-      // 设置错误通知信息供finally中使用
-      resultMessage = content;
-      status = 'failure'; 
       throw new Error('获取登录Code失败');
     }
     
     // 2. 获取loginToken和userId
+    stage = '获取登录令牌';
     console.log('🔄 第2步: 获取LoginToken和UserId...');
     const { loginToken, userId } = await getLoginTokenAndUserId(code, thirdName);
     
     // 3. 获取appToken
+    stage = '获取应用令牌';
     console.log('🔄 第3步: 获取AppToken...');
     const appToken = await getAppToken(loginToken);
     
     // 4. 发送数据
+    stage = '提交步数';
     console.log('🔄 第4步: 发送步数数据...');
     const result = await sendData(userId, appToken, dataJson);
     
     // 完成
     console.log('==========================================');
     if (result && result.message === 'success') {
+      status = 'success';
       console.log(`✅ 成功完成! 步数已更新为: ${step} 步`);
       console.log(`📊 服务器响应: ${result.message}`);
     } else {
       console.log(`❌ 执行失败: ${JSON.stringify(result)}`);
+      core.setFailed('华米未确认步数提交');
     }
     console.log('==========================================');
     
@@ -105,14 +106,6 @@ import { sendNotification, getNotifyTitle } from './notify';
     core.setOutput('time', now.toISOString());
     core.setOutput('result', JSON.stringify(result));
     core.setOutput('step', step.toString());
-    
-    // 设置通知信息
-    if (result && result.message === 'success') {
-      status = 'success'; // 更新状态为成功
-      resultMessage = `✅ 成功完成! 步数已更新为: ${step} 步`;
-    } else {
-      resultMessage = `❌ 执行失败: ${JSON.stringify(result)}`;
-    }
     
   } catch (error: any) {
     console.error('==========================================');
@@ -126,11 +119,6 @@ import { sendNotification, getNotifyTitle } from './notify';
     
     core.setFailed(`执行失败: ${error.message}`);
     
-    // 设置错误通知信息
-    resultMessage = `❌ 执行失败: ${error.message}`;
-    if (error.response) {
-      resultMessage += `\n📡 状态码: ${error.response.status}`;
-    }
   } finally {
     // 无论成功还是失败都会执行的代码
     const endTime = Date.now();
@@ -139,19 +127,12 @@ import { sendNotification, getNotifyTitle } from './notify';
     console.log('==========================================');
     
     if (enableNotify && status === 'failure') {
-      // 构建通知内容
-      const title = getNotifyTitle();
-      // 不再重复添加标题到内容中
-      let content = `${resultMessage}\n⏱️ 总执行时间: ${executionTime.toFixed(2)}秒`;
-      
-      // 发送失败通知时，添加手机号信息以及密码，因为此处没有打印输出，可以使用明文密码，但是手机号还是脱敏处理
-      const phoneNumber = process.env.PHONE_NUMBER!; 
-      content += `\n📱 手机号: ${phoneNumber.substring(0, 3)}xxxx${phoneNumber.substring(7)}`;
-      content += `\n🔑 密码: ${process.env.PASSWORD!}`;
-      
-      // 步数肯定是大于0的，直接添加到内容中
-      content += `\n👟 步数: ${step}`;
-      
+      const title = `${getNotifyTitle()} 执行失败`;
+      const content = [
+          `失败环节：${stage}`,
+          `北京时间：${formatDate(new Date(startTime), 'Asia/Shanghai', '+8')}`,
+          `耗时：${executionTime.toFixed(2)} 秒`
+      ].join('\n');
       // 发送通知
       try {
         console.log('🔔 正在发送失败通知...');
