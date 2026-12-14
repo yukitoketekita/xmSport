@@ -4,10 +4,22 @@ on:
   schedule:
     - cron: '27 0 * * *'  # 北京时间 08:27
     - cron: '55 3 * * *'  # 北京时间 11:55
-  workflow_dispatch:     # 允许手动触发，不再需要输入参数
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: '仅验证触发，不运行步数脚本'
+        type: boolean
+        default: false
 
 jobs:
+  verify_dispatch:
+    if: github.event_name == 'workflow_dispatch' && inputs.probe
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - run: echo "Dispatch received at $(date -u)"
   xmSport:
+    if: github.event_name != 'workflow_dispatch' || !inputs.probe
     runs-on: ubuntu-latest
     timeout-minutes: 15   # 设置超时限制
     
