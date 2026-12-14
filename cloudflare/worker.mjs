@@ -12,7 +12,7 @@ export default {
     event.noRetry?.();
     const res = await fetch("https://api.github.com/repos/yukitoketekita/xmSport/actions/workflows/xmsport.yml/dispatches", {
       method: "POST",
-      redirect: "error",
+      redirect: "manual",
       headers: {
         "User-Agent": "xmsport-scheduler",
         Accept: "application/vnd.github+json",
