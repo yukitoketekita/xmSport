@@ -1,0 +1,19 @@
+{
+  "name": "xmsport-scheduler",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "LIVE": "false"
+  },
+  "triggers": {
+    "crons": [
+      "27 0 * * *",
+      "55 3 * * *"
+    ]
+  }
+}
