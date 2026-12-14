@@ -9,7 +9,7 @@ export default {
       throw new Error("Outside dispatch window");
     if (!env.GH_DISPATCH_TOKEN) throw new Error("Missing GH_DISPATCH_TOKEN");
     // Avoid replaying an ambiguous POST if the response is lost.
-    event.noRetry();
+    event.noRetry?.();
     const res = await fetch("https://api.github.com/repos/yukitoketekita/xmSport/actions/workflows/xmsport.yml/dispatches", {
       method: "POST",
       redirect: "error",
